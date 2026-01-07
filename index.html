@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CanvasMind Pro | Auto-Save</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+   <link rel="stylesheet" href="index.css">
+   <style>
+        body { 
+            background-color: #f3f4f6; 
+            background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+            background-size: 30px 30px;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .note {
+            transition: transform 0.1s, box-shadow 0.2s;
+            cursor: move;
+        }
+        .save-indicator {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="fixed top-6 left-6 z-50 flex items-center gap-4 bg-white/80 p-3 rounded-3xl shadow-xl backdrop-blur-md">
+        <button onclick="createNewNote('bg-yellow-200')" class="w-10 h-10 bg-yellow-300 rounded-full hover:scale-110 transition shadow-sm"></button>
+        <button onclick="createNewNote('bg-blue-200')" class="w-10 h-10 bg-blue-300 rounded-full hover:scale-110 transition shadow-sm"></button>
+        <button onclick="createNewNote('bg-green-200')" class="w-10 h-10 bg-green-300 rounded-full hover:scale-110 transition shadow-sm"></button>
+        <div class="h-8 w-[1px] bg-slate-300 mx-2"></div>
+        <button onclick="saveAll()" class="bg-slate-900 text-white px-5 py-2 rounded-2xl text-xs font-bold hover:bg-indigo-600 transition">SAVE BOARD</button>
+    </div>
+
+    <div class="fixed bottom-6 right-8 flex items-center gap-2 text-slate-400 text-xs font-bold">
+        <div class="w-2 h-2 bg-emerald-500 rounded-full save-indicator"></div>
+        AUTO-SAVE ACTIVE
+    </div>
+
+    <div id="board" class="w-full h-full relative"></div>
+<script src="index.js"></script>
+    <script>
+        let notesData = JSON.parse(localStorage.getItem('canvas_notes')) || [];
+
+        // Load existing notes on startup
+        window.onload = () => {
+            notesData.forEach(data => renderNote(data));
+        };
+
+        function createNewNote(color) {
+            const data = {
+                id: Date.now(),
+                text: "",
+                color: color,
+                x: 100 + Math.random() * 100,
+                y: 100 + Math.random() * 100
+            };
+            notesData.push(data);
+            renderNote(data);
+            saveAll();
+        }
+
+        function renderNote(data) {
+            const board = document.getElementById('board');
+            const note = document.createElement('div');
+            
+            note.id = `note-${data.id}`;
+            note.className = `note absolute p-5 w-60 h-60 ${data.color} shadow-lg rounded-sm flex flex-col`;
+            note.style.left = data.x + 'px';
+            note.style.top = data.y + 'px';
+            
+            note.innerHTML = `
+                <div class="flex justify-between mb-2">
+                    <span class="text-[9px] font-black opacity-30 uppercase tracking-tighter">Sticky</span>
+                    <button onclick="deleteNote(${data.id})" class="text-slate-500 hover:text-red-600">✕</button>
+                </div>
+                <textarea oninput="updateText(${data.id}, this.value)" 
+                          class="bg-transparent flex-1 outline-none resize-none text-slate-800 font-medium text-sm" 
+                          placeholder="Type here...">${data.text}</textarea>
+            `;
+
+            board.appendChild(note);
+            makeDraggable(note, data.id);
+        }
+
+        function updateText(id, text) {
+            const note = notesData.find(n => n.id === id);
+            if (note) note.text = text;
+            saveAll();
+        }
+
+        function deleteNote(id) {
+            notesData = notesData.filter(n => n.id !== id);
+            document.getElementById(`note-${id}`).remove();
+            saveAll();
+        }
+
+        function saveAll() {
+            localStorage.setItem('canvas_notes', JSON.stringify(notesData));
+        }
+
+        function makeDraggable(el, id) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            el.onmousedown = dragMouseDown;
+
+            function dragMouseDown(e) {
+                if (e.target.tagName === 'TEXTAREA') return;
+                e.preventDefault();
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                document.onmouseup = closeDragElement;
+                document.onmousemove = elementDrag;
+                el.style.zIndex = 1000;
+            }
+
+            function elementDrag(e) {
+                pos1 = pos3 - e.clientX;
+                pos2 = pos4 - e.clientY;
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                
+                const newY = el.offsetTop - pos2;
+                const newX = el.offsetLeft - pos1;
+                
+                el.style.top = newY + "px";
+                el.style.left = newX + "px";
+
+                // Update data object
+                const noteObj = notesData.find(n => n.id === id);
+                if (noteObj) {
+                    noteObj.x = newX;
+                    noteObj.y = newY;
+                }
+            }
+
+            function closeDragElement() {
+                document.onmouseup = null;
+                document.onmousemove = null;
+                el.style.zIndex = 1;
+                saveAll();
+            }
+        }
+    </script>
+</body>
+</html>

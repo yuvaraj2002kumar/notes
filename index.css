@@ -1,0 +1,4 @@
+.note {
+    touch-action: none; /* Prevents browser handling of touch gestures */
+    user-select: none;  /* Prevents text selection while dragging */
+}
